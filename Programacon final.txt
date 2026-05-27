@@ -1,0 +1,71 @@
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SH110X.h> // Librería moderna para pantallas SH1106/SSD1306
+
+// --- Configuración de la Pantalla OLED ---
+#define i2c_Address 0x3c 
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET -1
+
+Adafruit_SH1106G display = Adafruit_SH1106G(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+float Sensibilidad=0.066;  /* en (V/A) Según las especificaciones de este modelo */
+
+
+void setup() {
+  // put your setup code here, to run once:
+   Serial.begin(9600);
+
+// Inicializar comunicación I2C en pines por defecto del ESP32 (SDA: 21, SCL: 22)
+  Wire.begin(); 
+  
+  delay(250); 
+  display.begin(i2c_Address, true);
+  display.clearDisplay();
+  display.display();
+
+}
+
+void loop() {
+/* obtenemos la corriente promedio de 200 muestras  */
+  float I=obten_corriente(200);  
+  Serial.print("Corriente: ");
+  Serial.println(I,3); 
+  delay(100); 
+}
+
+float obten_corriente(int n_muestras)
+{
+  float voltajeSensor;
+  float V0 = 2.460; //voltaje en OUT cuando la corriente a medir es 0A (varia de dispositivo a dispositivo)
+  float corriente=0;
+  for(int i=0;i<n_muestras;i++)
+  {
+   voltajeSensor = analogRead(A0) * (5.0 / 1023.0); //lectura del sensor    
+   corriente=corriente+(voltajeSensor-V0)/Sensibilidad; //Ecuación para obtener la corriente
+  }
+corriente=corriente/n_muestras;
+return(corriente);
+
+ //Mostrar el valor en la pantalla OLED
+  display.clearDisplay();
+  display.setTextColor(SH110X_WHITE);
+  
+  // Título
+  display.setTextSize(1);
+  display.setCursor(20, 0);
+  display.print("AMPERÍMETRO ESP32");
+  display.drawLine(0, 12, 128, 12, SH110X_WHITE);
+
+  // Lectura de Corriente
+  display.setTextSize(2);
+  display.setCursor(20, 30);
+  display.print(corriente, 2); // Muestra el valor con 2 decimales
+  display.print(" A");
+
+  display.display();
+  
+  // Pausa de medio segundo entre lecturas para poder leer la pantalla
+  delay(500);
+}
